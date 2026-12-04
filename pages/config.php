@@ -44,7 +44,29 @@ function email_affiliation(string $email): string {
 function is_main_admin(?array $u): bool { return $u && $u['role'] === 'admin' && $u['id'] === MAIN_ADMIN_ID; }
 function home_for(array $u): string { return ($u['role'] ?? '') === 'admin' ? 'admin.php' : 'student-portal.php'; }
 
+// Vercel runs every request on a different, short-lived server, so PHP's normal session files
+// would be lost between clicks (you'd be sent back to login). Sessions are kept in the database instead.
+class DbSessionHandler implements SessionHandlerInterface {
+    public function open(string $path, string $name): bool { return true; }
+    public function close(): bool { return true; }
+    public function read(string $id): string|false {
+        $st = db()->prepare('SELECT data FROM sessions WHERE id = ? AND updated_at > (NOW() - INTERVAL 7 DAY)');
+        $st->execute([$id]);
+        $d = $st->fetchColumn();
+        return $d === false ? '' : (string)$d;
+    }
+    public function write(string $id, string $data): bool {
+        db()->prepare('REPLACE INTO sessions (id, data, updated_at) VALUES (?, ?, NOW())')->execute([$id, $data]);
+        return true;
+    }
+    public function destroy(string $id): bool { db()->prepare('DELETE FROM sessions WHERE id = ?')->execute([$id]); return true; }
+    public function gc(int $max): int|false {
+        return db()->exec('DELETE FROM sessions WHERE updated_at < (NOW() - INTERVAL 7 DAY)');
+    }
+}
+
 if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+    session_set_save_handler(new DbSessionHandler(), true);
     session_set_cookie_params([
         'lifetime' => 0,
         'path'     => '/',
@@ -113,6 +135,15 @@ function ensure_schema(PDO $pdo): void {
             status ENUM('Submitted','Pending','Approved','Rejected','Missing') NOT NULL DEFAULT 'Submitted',
             UNIQUE KEY app_doc (application_id, doc_key),
             FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS sessions (
+            id VARCHAR(128) NOT NULL PRIMARY KEY,
+            data MEDIUMBLOB NOT NULL,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            KEY idx_updated (updated_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     ");
 
