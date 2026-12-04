@@ -472,6 +472,7 @@ function public_nav(string $active = '', bool $compact = false, bool $portal = f
             <?php endif; ?>
         </ul>
     </nav>
+    <?php if ($active === 'admin'): ?><script>document.body.classList.add('adm');</script><?php endif; ?>
     <?php if ($u): ?>
     <div class="nav-menu" id="navMenu" role="menu" aria-label="Account options">
         <div class="nm-head">
