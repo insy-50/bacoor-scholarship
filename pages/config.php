@@ -438,6 +438,12 @@ function public_nav(string $active = '', bool $compact = false, bool $portal = f
     .nav-menu .nm-list { padding: 6px; }
     .nav-menu a { display: flex; align-items: center; gap: 11px; padding: 10px 11px; border-radius: 6px; color: #1c2b3a; font-weight: 600; font-size: .92rem; text-decoration: none; }
     .nav-menu a svg { width: 18px; height: 18px; flex: none; color: #1f4e8c; }
+    .topnav .theme-btn { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.35); background: transparent; color: #dbe7f7; cursor: pointer; }
+    .topnav .theme-btn:hover, .topnav .theme-btn:focus { background: rgba(255,255,255,.14); color: #fff; outline: none; }
+    .topnav .theme-btn svg { width: 17px; height: 17px; }
+    .topnav .theme-btn .i-sun { display: none; }
+    html.dark .topnav .theme-btn .i-sun { display: block; }
+    html.dark .topnav .theme-btn .i-moon { display: none; }
     .nav-menu .nm-theme { display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 11px; border: 0; border-radius: 6px; background: none; color: #1c2b3a; font: inherit; font-weight: 600; font-size: .92rem; cursor: pointer; text-align: left; }
     .nav-menu .nm-theme svg { width: 18px; height: 18px; flex: none; color: #1f4e8c; }
     .nav-menu .nm-theme:hover, .nav-menu .nm-theme:focus { background: #e8f0fa; outline: none; }
@@ -460,6 +466,7 @@ function public_nav(string $active = '', bool $compact = false, bool $portal = f
                 <?php if (is_main_admin($u)): ?><li><a href="admin.php#accounts" id="accLink">Accounts</a></li><?php endif; ?>
             <?php endif; ?>
             <li><a href="about.php" class="<?= $active === 'about' ? 'on' : '' ?>">About</a></li>
+            <?php if (!$u): ?><li><button type="button" class="theme-btn" id="themeBtn" aria-label="Switch dark mode" title="Dark mode"><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></li><?php endif; ?>
             <?php if (!$compact && !$portal && !$u): ?><li><a href="scholarshipapply.php" class="cta">Scholarship Application</a></li><?php endif; ?>
             <?php if ($u): ?>
                 <li><a id="navUser" role="button" tabindex="0" aria-haspopup="true" aria-controls="navMenu" class="nav-user <?= $active === 'profile' ? 'on' : '' ?>" title="My account" style="cursor:default">
@@ -472,6 +479,16 @@ function public_nav(string $active = '', bool $compact = false, bool $portal = f
             <?php endif; ?>
         </ul>
     </nav>
+    <?php if (!$u): ?><script>
+    (function () {
+        var b = document.getElementById('themeBtn');
+        if (!b) return;
+        b.addEventListener('click', function () {
+            var on = document.documentElement.classList.toggle('dark');
+            try { localStorage.setItem('theme', on ? 'dark' : 'light'); } catch (e) {}
+        });
+    })();
+    </script><?php endif; ?>
     <?php if ($active === 'admin'): ?><script>document.body.classList.add('adm');</script><?php endif; ?>
     <?php if ($u): ?>
     <div class="nav-menu" id="navMenu" role="menu" aria-label="Account options">
