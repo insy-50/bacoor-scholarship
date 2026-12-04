@@ -64,7 +64,7 @@ switch ($action) {
     case 'account_delete':
         if (!is_main_admin($u)) { http_response_code(403); out(['error' => 'Only the main administrator can manage accounts.']); }
         if ($action === 'accounts') {
-            $rows = $pdo->query("SELECT id, full_name, email, role, created_at FROM users ORDER BY (role = 'admin') DESC, full_name")->fetchAll();
+            $rows = $pdo->query("SELECT id, full_name, email, role, avatar, created_at FROM users ORDER BY (role = 'admin') DESC, full_name")->fetchAll();
             foreach ($rows as &$r) {
                 $r['affiliation'] = email_affiliation($r['email']);
                 $r['main']        = $r['id'] === MAIN_ADMIN_ID;
