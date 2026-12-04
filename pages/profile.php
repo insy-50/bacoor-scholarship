@@ -322,7 +322,7 @@ img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
     <div class="crop-box">
         <h3 id="delTitle" style="color:#b3261e">Delete your account?</h3>
         <p class="sub">This permanently deletes your account<?= $isAdmin ? '' : ', your scholarship application and your uploaded documents' ?>. It cannot be undone. Enter your password to confirm.</p>
-        <form method="post">
+        <form method="post" onsubmit="return confirm('Are you sure you want to permanently delete your account? This cannot be undone.');">
             <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
             <input type="hidden" name="action" value="delete_account">
             <input type="password" name="confirm_pw" id="delPw" placeholder="Your password" required autocomplete="current-password">
