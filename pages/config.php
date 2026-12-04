@@ -315,6 +315,9 @@ function public_nav(string $active = '', bool $compact = false, bool $portal = f
     .nav-menu .nm-list { padding: 6px; }
     .nav-menu a { display: flex; align-items: center; gap: 11px; padding: 10px 11px; border-radius: 6px; color: #1c2b3a; font-weight: 600; font-size: .92rem; text-decoration: none; }
     .nav-menu a svg { width: 18px; height: 18px; flex: none; color: #1f4e8c; }
+    .nav-menu a.nm-out { margin-top: 4px; border-top: 1px solid #e3e9f2; border-radius: 0 0 6px 6px; padding-top: 12px; color: #b3261e; }
+    .nav-menu a.nm-out svg { color: #b3261e; }
+    .nav-menu a.nm-out:hover, .nav-menu a.nm-out:focus { background: #fdecea; color: #8f1d17; }
     .nav-menu a:hover, .nav-menu a:focus { background: #e8f0fa; color: #0b2e59; outline: none; text-decoration: none; }
     @keyframes navMenuPop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
     .nav-name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -352,6 +355,7 @@ function public_nav(string $active = '', bool $compact = false, bool $portal = f
             <a href="profile.php" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>Edit Profile</a>
             <?php if ($u['role'] === 'student'): ?><a href="student-portal.php" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2.5 9 2.5 12 0v-5"/></svg>Student Portal</a><?php endif; ?>
             <?php if ($u['role'] === 'admin'): ?><a href="admin.php" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h3"/></svg>Monitoring</a><?php endif; ?>
+            <a href="logout.php" role="menuitem" class="nm-out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>Log Out</a>
         </div>
     </div>
     <script>
