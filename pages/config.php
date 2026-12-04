@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// Load Vercel Environment Variables first before falling back to local defaults
+// Load Vercel Environment Variables first before settings.php or local defaults
 foreach (['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASS'] as $envKey) {
     $envVal = getenv($envKey);
     if ($envVal === false || $envVal === '') {
@@ -12,11 +12,9 @@ foreach (['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASS'] as $envKey) {
     }
 }
 
-// Your own settings live in settings.php (suppress duplicate DB_* constant notices if Vercel vars already set them)
+// Your own settings live in settings.php (suppress duplicate DB_* warnings if already defined above)
 if (is_file(__DIR__ . '/settings.php')) {
-    $prevErr = error_reporting(E_ALL & ~E_WARNING & ~E_NOTICE);
-    require __DIR__ . '/settings.php';
-    error_reporting($prevErr);
+    @include __DIR__ . '/settings.php';
 }
 
 foreach ([
@@ -57,10 +55,10 @@ if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
     session_start();
 }
 
-function init_schema(PDO $pdo): void {
-    static $initialized = false;
-    if ($initialized) return;
-    $initialized = true;
+function ensure_schema(PDO $pdo): void {
+    static $checked = false;
+    if ($checked) return;
+    $checked = true;
 
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS users (
@@ -118,11 +116,16 @@ function init_schema(PDO $pdo): void {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     ");
 
-    $pdo->exec("
-        INSERT INTO users (id, full_name, email, contact, password_hash, role)
-        VALUES ('00000000000000000000000000000001', 'Scholarship Officer', 'admin@scholarship.local', '', '\$2y\$10\$PLACEHOLDER_RUN_setup_admin.php', 'admin')
-        ON DUPLICATE KEY UPDATE email = email
+    // Ensure the Main Admin (Scholarship Officer) account exists with an active password hash
+    $defaultHash = password_hash('Admin@12345', PASSWORD_DEFAULT);
+    $stmt = $pdo->prepare("
+        INSERT INTO users (id, full_name, first_name, last_name, email, contact, password_hash, role)
+        VALUES (?, 'Scholarship Officer', 'Scholarship', 'Officer', 'admin@scholarship.local', '', ?, 'admin')
+        ON DUPLICATE KEY UPDATE
+            role = 'admin',
+            password_hash = IF(password_hash = '\$2y\$10\$PLACEHOLDER_RUN_setup_admin.php' OR password_hash = '', VALUES(password_hash), password_hash)
     ");
+    $stmt->execute([MAIN_ADMIN_ID, $defaultHash]);
 }
 
 function db(): PDO {
@@ -142,16 +145,16 @@ function db(): PDO {
                 DB_USER, DB_PASS,
                 $options
             );
-            init_schema($pdo);
+            ensure_schema($pdo);
         } catch (PDOException $ex) {
             http_response_code(500);
             $code = (int)$ex->getCode();
             $hint = match (true) {
                 $code === 1130 => 'MySQL does not allow this user to connect from this computer. Open DB_FIX.txt (in the project folder) and follow the steps.',
-                $code === 1045 => 'The database username or password in settings.php / Vercel Environment Variables is wrong.',
-                $code === 1049 => 'The database "' . DB_NAME . '" does not exist yet. Set DB_NAME to defaultdb in Vercel Environment Variables.',
+                $code === 1045 => 'The database username or password in Vercel Environment Variables is wrong.',
+                $code === 1049 => 'The database "' . DB_NAME . '" does not exist yet.',
                 $code === 2002 => 'Cannot reach MySQL host "' . DB_HOST . '". Check DB_HOST and DB_PORT in Vercel Environment Variables.',
-                default        => 'Database error: ' . $ex->getMessage(),
+                default        => 'Check the database settings in Vercel Environment Variables: ' . $ex->getMessage(),
             };
             echo '<!DOCTYPE html><meta charset="utf-8"><title>Database error</title><body style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:60px auto;padding:0 16px;color:#1c2b3a">'
                . '<h2 style="color:#0b2e59">We could not connect to the database</h2><p>' . htmlspecialchars($hint) . '</p>'
