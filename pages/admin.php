@@ -125,6 +125,14 @@ $isMain = is_main_admin($admin);
         .mini-act.bad { color: var(--stamp-bad); border-color: var(--stamp-bad); } .mini-act.bad:hover { background: var(--stamp-bad); color: #fff; }
         .mini-act.neutral { color: #6b6a60; border-color: #6b6a60; } .mini-act.neutral:hover { background: #6b6a60; color: #fff; }
         .acc-wrap { overflow-x: auto; }
+        .cf-overlay { position: fixed; inset: 0; background: rgba(8,20,38,.62); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 200; }
+        .cf-overlay.open { display: flex; }
+        .confirm-box { background: var(--card); width: 100%; max-width: 440px; border: 1px solid var(--rule); border-top: 5px solid #c9a227; padding: 24px 24px 20px; box-shadow: 4px 6px 0 rgba(0,0,0,.25); }
+        .confirm-box h3 { color: var(--navy); font-size: 1.25rem; margin-bottom: 8px; }
+        .confirm-box .who { font-weight: bold; margin-top: 10px; }
+        .confirm-box .who small { display: block; font-weight: normal; color: #7a7968; }
+        .confirm-box .warn { margin-top: 12px; padding: 10px 12px; border-left: 4px solid var(--stamp-wait); background: rgba(138,90,16,.1); font-size: .9rem; line-height: 1.5; }
+        .confirm-box .btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
         @media (max-width: 860px) {
             .accounts { padding: 16px; }
             .shell { grid-template-columns: 1fr; }
@@ -135,7 +143,7 @@ $isMain = is_main_admin($admin);
         }
     </style>
 </head>
-<body>
+<body class="adm">
     <?php public_nav('admin', true); ?>
 
     <?php if ($isMain): ?>
@@ -198,6 +206,19 @@ $isMain = is_main_admin($admin);
                 </div>
             </div>
         </main>
+    </div>
+
+    <div class="cf-overlay" id="cfOverlay" role="dialog" aria-modal="true" aria-labelledby="cfTitle">
+        <div class="confirm-box">
+            <h3 id="cfTitle"></h3>
+            <p id="cfText"></p>
+            <div class="who" id="cfWho"></div>
+            <div class="warn" id="cfWarn"></div>
+            <div class="btns">
+                <button type="button" class="act neutral" id="cfNo" style="margin-left:0">Cancel</button>
+                <button type="button" class="act ok" id="cfYes"></button>
+            </div>
+        </div>
     </div>
 
     <div class="lightbox" id="lightbox" onclick="this.classList.remove('open')"><img id="lightImg" alt="Document"></div>
@@ -401,14 +422,37 @@ async function loadAccounts() {
         body.appendChild(tr);
     });
 }
+// In-page confirmation box (returns true when the officer presses the confirm button)
+function askConfirm(o) {
+    return new Promise(resolve => {
+        const ov = document.getElementById('cfOverlay'), yes = document.getElementById('cfYes'), no = document.getElementById('cfNo');
+        document.getElementById('cfTitle').textContent = o.title;
+        document.getElementById('cfText').textContent = o.text || '';
+        const who = document.getElementById('cfWho'); who.replaceChildren();
+        if (o.name) { who.appendChild(document.createTextNode(o.name)); who.appendChild(el('small', '', o.email || '')); }
+        const warn = document.getElementById('cfWarn'); warn.textContent = o.warn || ''; warn.style.display = o.warn ? 'block' : 'none';
+        yes.textContent = o.okLabel; yes.className = 'act ' + (o.danger ? 'bad' : 'ok');
+        function done(v) { ov.classList.remove('open'); yes.onclick = no.onclick = ov.onclick = null; document.removeEventListener('keydown', key); resolve(v); }
+        function key(e) { if (e.key === 'Escape') done(false); }
+        yes.onclick = () => done(true); no.onclick = () => done(false);
+        ov.onclick = e => { if (e.target === ov) done(false); };
+        document.addEventListener('keydown', key);
+        ov.classList.add('open'); no.focus();
+    });
+}
 async function changeRole(a, role) {
-    if (!confirm(role === 'admin' ? 'Accept ' + a.full_name + ' as Admin?' : 'Remove admin access from ' + a.full_name + '?')) return;
+    const ok = await askConfirm(role === 'admin'
+        ? { title: 'Accept as Admin?', text: 'You are about to give this person administrator access.', name: a.full_name, email: a.email,
+            warn: 'Admins can see every applicant\'s private information (IDs, address, family income) and can approve, reject or delete applications. Only continue if you know this person. Accepting turns their Student account into an Admin account.', okLabel: 'Yes, Accept as Admin' }
+        : { title: 'Remove Admin access?', text: 'This person will go back to a Student account and lose access to the registry.', name: a.full_name, email: a.email, okLabel: 'Yes, Remove Admin', danger: true });
+    if (!ok) return;
     const r = await api('account_role', { id: a.id, role });
     if (r && r.error) alert(r.error);
     loadAccounts();
 }
 async function deleteAccount(a) {
-    if (!confirm('Permanently delete the account of ' + a.full_name + ' and any application they filed?')) return;
+    const ok = await askConfirm({ title: 'Delete this account?', text: 'The account, any application they filed and their uploaded documents will be permanently deleted.', name: a.full_name, email: a.email, okLabel: 'Yes, Delete', danger: true });
+    if (!ok) return;
     const r = await api('account_delete', { id: a.id });
     if (r && r.error) alert(r.error);
     loadAccounts(); loadList();
