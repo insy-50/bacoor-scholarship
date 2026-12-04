@@ -54,7 +54,7 @@ switch ($action) {
         $f->execute([$id]);
         $files = $f->fetchAll(PDO::FETCH_COLUMN);
         $pdo->prepare('DELETE FROM applications WHERE id = ?')->execute([$id]);
-        foreach ($files as $file) @unlink(UPLOAD_DIR . basename($file));
+        foreach ($files as $file) delete_stored(basename($file));
         out(['ok' => true]);
 
     // ---- Accounts: main administrator only ----
@@ -87,8 +87,8 @@ switch ($action) {
         $f->execute([$id]);
         $files = $f->fetchAll(PDO::FETCH_COLUMN);
         $pdo->prepare('DELETE FROM users WHERE id = ?')->execute([$id]);
-        foreach ($files as $file) @unlink(UPLOAD_DIR . basename($file));
-        if (!empty($t['avatar'])) @unlink(UPLOAD_DIR . basename($t['avatar']));
+        foreach ($files as $file) delete_stored(basename($file));
+        if (!empty($t['avatar'])) delete_stored(basename($t['avatar']));
         out(['ok' => true]);
 
     default:
