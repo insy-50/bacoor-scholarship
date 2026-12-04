@@ -5,6 +5,13 @@ $me = current_user();
 if (!$me) $applyHref = 'login.php?next=scholarshipapply.php';
 elseif ($me['role'] === 'admin') $applyHref = 'admin.php';
 else $applyHref = 'scholarshipapply.php';
+$applyLabel = 'Apply Scholarship Now';
+if ($me && $me['role'] === 'student') {
+    // Already submitted? Send them to review it instead of applying a second time.
+    $chk = db()->prepare('SELECT 1 FROM applications WHERE user_id = ?');
+    $chk->execute([$me['id']]);
+    if ($chk->fetchColumn()) { $applyHref = 'review.php'; $applyLabel = 'Review Your Application'; }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -118,7 +125,7 @@ table.tbl th { background: var(--blue-soft); color: var(--navy); }
         <h1><?= e(strtoupper(SITE_NAME)) ?><span><?= e(GOV_NAME) ?></span></h1>
         <p>Empowering students through accessible financial and academic grants from your local government.<br>
            Submit your scholarship application online, track your documents and achieve your academic goals.</p>
-        <a class="btn gold" href="<?= e($applyHref) ?>">Apply Scholarship Now</a>
+        <a class="btn gold" href="<?= e($applyHref) ?>"><?= e($applyLabel) ?></a>
         <?php if (HASHTAGS !== ''): ?><p class="tags"><?= e(HASHTAGS) ?></p><?php endif; ?>
     </section>
 </body>
