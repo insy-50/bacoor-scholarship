@@ -358,7 +358,57 @@ function brand_logo(string $class = 'logo-img'): void {
     }
 }
 
+
+// Dark mode: the choice is remembered on this device (localStorage "theme"). Called from every page's <head>.
+function theme_head(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    echo <<<'HTML'
+<script>try { if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark'); } catch (e) {}</script>
+<style>
+html.dark { color-scheme: dark; --bg: #0e1621; --ink: #e4ebf4; --muted: #9bb0c8; --line: #2b3c53; --blue-soft: #1b2c45; }
+html.dark body { background: var(--bg); color: var(--ink); }
+html.dark .panel, html.dark .auth-box, html.dark .notice-box, html.dark .crop-box, html.dark .psec, html.dark .about p { background: #152131; border-color: var(--line); }
+html.dark .panel h2, html.dark .panel h3, html.dark label, html.dark .auth-box h1, html.dark .notice-box h3, html.dark .crop-box h3, html.dark .notice-sec,
+html.dark .about p b, html.dark .cell div, html.dark table.tbl th, html.dark .role-tag, html.dark .notice-check { color: #dce8f7; }
+html.dark .panel a:not(.btn), html.dark .about a, html.dark .auth-box .alt a, html.dark .reflist a { color: #8cb7ee; }
+html.dark input[type=text], html.dark input[type=email], html.dark input[type=password], html.dark input[type=tel], html.dark input[type=date],
+html.dark input[type=number], html.dark select, html.dark input[type=file] { background: #0f1926; color: var(--ink); border-color: var(--line); }
+html.dark input[readonly] { background: var(--blue-soft); color: var(--muted); }
+html.dark .btn.ghost { background: #152131; color: #dce8f7; border-color: var(--line); }
+html.dark .btn.ghost:hover { background: var(--blue-soft); }
+html.dark .img-preview, html.dark .thumb { background: #0f1926; border-color: var(--line); }
+html.dark .alert.ok { background: #12301f; color: #7fdca3; border-color: #1f5a38; }
+html.dark .alert.err { background: #3a1713; color: #ff9a92; border-color: #6b2a24; }
+html.dark .alert.warn { background: #3a2a10; color: #f0c36d; border-color: #6b4f1c; }
+html.dark .st-Approved { color: #5fd18a; } html.dark .st-Rejected, html.dark .st-Missing { color: #ff8a80; } html.dark .st-Submitted, html.dark .st-Pending { color: #f0b44f; }
+html.dark .status-badge { background: #9a6a12; } html.dark .status-badge.approved { background: #1e7a46; } html.dark .status-badge.rejected { background: #b3261e; }
+html.dark .auth-body::before { background: linear-gradient(rgba(5,12,22,.72), rgba(5,12,22,.72)), url("images/loginregister.jpg") center/cover no-repeat; }
+html.dark .nav-menu { background: #152131; border-color: #2b3c53; box-shadow: 0 14px 34px rgba(0,0,0,.55); }
+html.dark .nav-menu a, html.dark .nav-menu .nm-theme { color: #e4ebf4; }
+html.dark .nav-menu a svg, html.dark .nav-menu .nm-theme svg { color: #8cb7ee; }
+html.dark .nav-menu a:hover, html.dark .nav-menu a:focus, html.dark .nav-menu .nm-theme:hover { background: #1f3250; color: #fff; }
+html.dark .nav-menu a.nm-out { border-top-color: #2b3c53; color: #ff8a80; } html.dark .nav-menu a.nm-out svg { color: #ff8a80; }
+html.dark .nav-menu a.nm-out:hover, html.dark .nav-menu a.nm-out:focus { background: #3a1713; color: #ffb4ad; }
+/* Admin registry */
+html.dark .adm { --paper: #121c2b; --paper-dark: #0c141f; --card: #172334; --ink: #e4ebf4; --rule: #2d3d54; --navy: #a9c8f0; --blue: #7fb0ee; --stamp-ok: #5fd18a; --stamp-bad: #ff8a80; --stamp-wait: #f0b44f; }
+html.dark .adm .filters button.on { background: #2f6db5; border-color: #2f6db5; color: #fff; }
+html.dark .adm .index-card:hover, html.dark .adm .index-card.active { background: #1c2b40; }
+html.dark .adm table.docs select, html.dark .adm table.docs img { background: #0f1926; color: var(--ink); }
+html.dark .adm .pfp { background: #2f6db5; }
+html.dark .adm .mini-act.ok { background: #1e7a46; border-color: #1e7a46; color: #fff; }
+html.dark .adm .act.ok:hover, html.dark .adm .act.bad:hover, html.dark .adm .mini-act.bad:hover { color: #0c141f; }
+html.dark .adm .tag.main { color: #f0b44f; } html.dark .adm .tag.student { color: #9bb0c8; }
+html.dark .adm .placeholder, html.dark .adm .empty, html.dark .adm .index-card span, html.dark .adm .accounts .note, html.dark .adm .folder .email { color: #8ea0b5; }
+html.dark .adm .confirm-box { background: #172334; }
+</style>
+
+HTML;
+}
+
 function favicon_tag(): void {
+    theme_head();
     $src = find_asset(FAVICON_PATH, 'images/favicon', ['ico', 'png', 'svg', 'jpg', 'jpeg', 'webp', 'gif'])
         ?? find_asset(LOGO_PATH, 'images/logo', ['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif']);
     if (!$src) return;
@@ -388,6 +438,13 @@ function public_nav(string $active = '', bool $compact = false, bool $portal = f
     .nav-menu .nm-list { padding: 6px; }
     .nav-menu a { display: flex; align-items: center; gap: 11px; padding: 10px 11px; border-radius: 6px; color: #1c2b3a; font-weight: 600; font-size: .92rem; text-decoration: none; }
     .nav-menu a svg { width: 18px; height: 18px; flex: none; color: #1f4e8c; }
+    .nav-menu .nm-theme { display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 11px; border: 0; border-radius: 6px; background: none; color: #1c2b3a; font: inherit; font-weight: 600; font-size: .92rem; cursor: pointer; text-align: left; }
+    .nav-menu .nm-theme svg { width: 18px; height: 18px; flex: none; color: #1f4e8c; }
+    .nav-menu .nm-theme:hover, .nav-menu .nm-theme:focus { background: #e8f0fa; outline: none; }
+    .nav-menu .nm-theme .sw { margin-left: auto; width: 38px; height: 22px; border-radius: 11px; background: #b9c6d8; position: relative; transition: background .2s; flex: none; }
+    .nav-menu .nm-theme .sw i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+    .nav-menu .nm-theme[aria-checked=true] .sw { background: #2f6db5; }
+    .nav-menu .nm-theme[aria-checked=true] .sw i { transform: translateX(16px); }
     .nav-menu a.nm-out { margin-top: 4px; border-top: 1px solid #e3e9f2; border-radius: 0 0 6px 6px; padding-top: 12px; color: #b3261e; }
     .nav-menu a.nm-out svg { color: #b3261e; }
     .nav-menu a.nm-out:hover, .nav-menu a.nm-out:focus { background: #fdecea; color: #8f1d17; }
@@ -429,6 +486,7 @@ function public_nav(string $active = '', bool $compact = false, bool $portal = f
             <a href="profile.php" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>Edit Profile</a>
             <?php if ($u['role'] === 'student'): ?><a href="student-portal.php" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2.5 9 2.5 12 0v-5"/></svg>Student Portal</a><?php endif; ?>
             <?php if ($u['role'] === 'admin'): ?><a href="admin.php" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h3"/></svg>Monitoring</a><?php endif; ?>
+            <button type="button" class="nm-theme" id="themeSwitch" role="switch" aria-checked="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>Dark Mode<span class="sw"><i></i></span></button>
             <a href="logout.php" role="menuitem" class="nm-out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>Log Out</a>
         </div>
     </div>
@@ -447,20 +505,38 @@ function public_nav(string $active = '', bool $compact = false, bool $portal = f
         function open() { clearTimeout(closeTimer); menu.classList.add('open'); place(); }
         function close() { clearTimeout(closeTimer); menu.classList.remove('open'); }
         function closeSoon() { clearTimeout(closeTimer); closeTimer = setTimeout(close, 250); }
-        trigger.addEventListener('mouseenter', open);
-        trigger.addEventListener('mouseleave', closeSoon);
+        // Computer (mouse): the menu appears while the cursor is near it. Phone/tablet (touch): tap to open, tap again to close.
+        function hoverDevice() { return window.matchMedia('(hover: hover) and (pointer: fine)').matches; }
+        trigger.addEventListener('mouseenter', function () { if (hoverDevice()) open(); });
+        trigger.addEventListener('mouseleave', function () { if (hoverDevice()) closeSoon(); });
         menu.addEventListener('mouseenter', function () { clearTimeout(closeTimer); });
-        menu.addEventListener('mouseleave', closeSoon);
-        trigger.addEventListener('focus', open);
+        menu.addEventListener('mouseleave', function () { if (hoverDevice()) closeSoon(); });
+        trigger.addEventListener('focus', function () { if (trigger.matches(':focus-visible')) open(); });
         menu.addEventListener('focusout', function (e) { if (!menu.contains(e.relatedTarget) && e.relatedTarget !== trigger) closeSoon(); });
-        trigger.addEventListener('click', function (e) { e.preventDefault(); open(); });
+        trigger.addEventListener('click', function (e) {
+            e.preventDefault();
+            if (hoverDevice()) open();                                   // mouse: keep it open
+            else if (menu.classList.contains('open')) close(); else open(); // touch: tap again to collapse
+        });
         trigger.addEventListener('keydown', function (e) {
             if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); var f = menu.querySelector('a'); if (f) f.focus(); }
         });
         trigger.addEventListener('contextmenu', function (e) { e.preventDefault(); open(); });
         document.addEventListener('click', function (e) { if (!menu.contains(e.target) && !trigger.contains(e.target)) close(); });
         document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
-        window.addEventListener('resize', close);
+        var lastW = window.innerWidth;  // phones fire "resize" when the address bar slides away: ignore those
+        window.addEventListener('resize', function () { if (window.innerWidth !== lastW) { lastW = window.innerWidth; close(); } else if (menu.classList.contains('open')) place(); });
+        window.addEventListener('scroll', function () { if (menu.classList.contains('open') && !hoverDevice()) place(); }, { passive: true });
+
+        // Dark mode switch
+        var sw = document.getElementById('themeSwitch');
+        function syncSwitch() { if (sw) sw.setAttribute('aria-checked', document.documentElement.classList.contains('dark') ? 'true' : 'false'); }
+        if (sw) sw.addEventListener('click', function () {
+            var on = document.documentElement.classList.toggle('dark');
+            try { localStorage.setItem('theme', on ? 'dark' : 'light'); } catch (e) {}
+            syncSwitch();
+        });
+        syncSwitch();
     })();
     </script>
     <?php endif; ?>
