@@ -186,7 +186,9 @@ function db(): PDO {
                 DB_USER, DB_PASS,
                 $options
             );
-            ensure_schema($pdo);
+            // Only build/repair the tables the first time (checking on every click made the site slow)
+            try { $pdo->query('SELECT 1 FROM stored_files LIMIT 1'); $pdo->query('SELECT 1 FROM sessions LIMIT 1'); }
+            catch (PDOException $schemaMissing) { ensure_schema($pdo); }
         } catch (PDOException $ex) {
             http_response_code(500);
             $code = (int)$ex->getCode();
