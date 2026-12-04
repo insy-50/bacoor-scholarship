@@ -179,14 +179,23 @@ function csrf_check(?string $token): bool {
 
 // Finds a file in the images folder: an explicit path from settings.php, or base name + common extensions.
 // Returns a URL with a version number so the browser shows a changed file straight away.
-function find_asset(string $explicit, string $base, array $exts): ?string {
-    $candidates = [];
-    if ($explicit !== '') $candidates[] = ltrim($explicit, '/');
-    foreach ($exts as $x) { $candidates[] = $base . '.' . $x; $candidates[] = $base . '.' . strtoupper($x); }
-    foreach ($candidates as $rel) {
-        $full = __DIR__ . '/' . $rel;
-        if (is_file($full)) return $rel . '?v=' . filemtime($full);
+function find_asset(string $configured, string $base, array $exts): ?string {
+    $publicDir = __DIR__ . '/../public/';
+
+    if ($configured !== '') {
+        $clean = ltrim($configured, '/');
+        if (file_exists($publicDir . $clean)) {
+            return '/' . $clean;
+        }
     }
+
+    foreach ($exts as $ext) {
+        $rel = $base . '.' . $ext;
+        if (file_exists($publicDir . $rel)) {
+            return '/' . $rel;
+        }
+    }
+
     return null;
 }
 
