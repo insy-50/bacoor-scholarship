@@ -287,13 +287,12 @@ img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
         </form>
 
         </div>
-        <div style="margin-top:26px;padding-top:18px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center">
+        <div style="margin-top:26px;padding-top:18px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap;align-items:center">
             <?php if ($isAdmin): ?>
                 <a class="btn" href="admin.php">Go to Monitoring</a>
             <?php else: ?>
                 <a class="btn" href="student-portal.php">My Scholarship Status</a>
             <?php endif; ?>
-            <a class="btn red" href="logout.php">Log out</a>
         </div>
     </div>
 </div>
@@ -413,4 +412,4 @@ img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
 })();
 </script>
 </body>
-</html> 
+</html>
