@@ -147,6 +147,16 @@ function ensure_schema(PDO $pdo): void {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     ");
 
+    // Uploaded photos live in the database (Vercel's own disk is temporary and not shared between requests)
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS stored_files (
+            name VARCHAR(80) NOT NULL PRIMARY KEY,
+            mime VARCHAR(50) NOT NULL,
+            data MEDIUMBLOB NOT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    ");
+
     // Ensure the Main Admin (Scholarship Officer) account exists with an active password hash
     $defaultHash = password_hash('Admin@12345', PASSWORD_DEFAULT);
     $stmt = $pdo->prepare("
@@ -194,6 +204,36 @@ function db(): PDO {
         }
     }
     return $pdo;
+}
+
+// ---- Uploaded files are kept in the database ----
+function store_file(string $tmpPath, string $name, string $mime): void {
+    $data = file_get_contents($tmpPath);
+    if ($data === false) throw new RuntimeException('Could not read an uploaded file.');
+    $st = db()->prepare('REPLACE INTO stored_files (name, mime, data) VALUES (?, ?, ?)');
+    $st->bindValue(1, $name); $st->bindValue(2, $mime); $st->bindValue(3, $data, PDO::PARAM_LOB);
+    try { $st->execute(); } catch (PDOException $e) { throw new RuntimeException('Could not save an uploaded file. It may be too large.'); }
+}
+function delete_stored(string $name): void {
+    try { db()->prepare('DELETE FROM stored_files WHERE name = ?')->execute([$name]); } catch (PDOException $e) {}
+    @unlink(UPLOAD_DIR . $name); // old files saved on disk before this change
+}
+function send_stored(string $name, int $cacheSeconds): void {
+    $st = db()->prepare('SELECT mime, data FROM stored_files WHERE name = ?');
+    $st->execute([$name]);
+    $row = $st->fetch();
+    if ($row) { $mime = $row['mime']; $data = $row['data']; }
+    else {
+        $path = UPLOAD_DIR . $name;
+        if (!is_file($path)) { http_response_code(404); exit; }
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path); $data = file_get_contents($path);
+    }
+    header('Content-Type: ' . $mime);
+    header('Content-Length: ' . strlen($data));
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, max-age=' . $cacheSeconds);
+    echo $data;
+    exit;
 }
 
 function new_id(): string { return bin2hex(random_bytes(16)); }
