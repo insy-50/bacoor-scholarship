@@ -12,6 +12,7 @@ if (trim((string)($me['first_name'] ?? '')) === '') {
 
 $msg = '';
 $err = '';
+$openDelete = false;
 $flash = ['profile' => 'Profile updated.', 'photo' => 'Profile picture updated.', 'removed' => 'Profile picture removed.'];
 if (isset($_GET['done'], $flash[$_GET['done']])) $msg = $flash[$_GET['done']];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -73,6 +74,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: profile.php?done=photo');
                 exit;
             }
+        }
+    } elseif (($_POST['action'] ?? '') === 'delete_account') {
+        $h = db()->prepare('SELECT password_hash FROM users WHERE id = ?');
+        $h->execute([$me['id']]);
+        if ($me['id'] === MAIN_ADMIN_ID) {
+            $err = 'The main administrator account cannot be deleted.';
+        } elseif (!password_verify($_POST['confirm_pw'] ?? '', (string)$h->fetchColumn())) {
+            $err = 'Wrong password. Your account was not deleted.';
+            $openDelete = true;
+        } else {
+            // remove uploaded document photos and the profile picture, then the account (the application is removed with it)
+            $f = db()->prepare('SELECT d.file_path FROM application_documents d JOIN applications a ON a.id = d.application_id WHERE a.user_id = ?');
+            $f->execute([$me['id']]);
+            foreach ($f->fetchAll(PDO::FETCH_COLUMN) as $file) @unlink(UPLOAD_DIR . basename($file));
+            if (!empty($me['avatar'])) @unlink(UPLOAD_DIR . basename($me['avatar']));
+            db()->prepare('DELETE FROM users WHERE id = ?')->execute([$me['id']]);
+            $_SESSION = [];
+            session_destroy();
+            header('Location: index.php');
+            exit;
         }
     } elseif (($_POST['action'] ?? '') === 'avatar_remove') {
         if (!empty($me['avatar'])) @unlink(UPLOAD_DIR . basename($me['avatar']));
@@ -287,15 +308,43 @@ img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; }
         </form>
 
         </div>
-        <div style="margin-top:26px;padding-top:18px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <div style="margin-top:26px;padding-top:18px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center">
             <?php if ($isAdmin): ?>
                 <a class="btn" href="admin.php">Go to Monitoring</a>
             <?php else: ?>
                 <a class="btn" href="student-portal.php">My Scholarship Status</a>
             <?php endif; ?>
+            <?php if ($me['id'] !== MAIN_ADMIN_ID): ?><button type="button" class="btn red" id="delOpen" style="margin-left:auto">Delete Account</button><?php endif; ?>
         </div>
     </div>
 </div>
+<div class="crop-overlay" id="delOverlay" role="dialog" aria-modal="true" aria-labelledby="delTitle">
+    <div class="crop-box">
+        <h3 id="delTitle" style="color:#b3261e">Delete your account?</h3>
+        <p class="sub">This permanently deletes your account<?= $isAdmin ? '' : ', your scholarship application and your uploaded documents' ?>. It cannot be undone. Enter your password to confirm.</p>
+        <form method="post">
+            <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+            <input type="hidden" name="action" value="delete_account">
+            <input type="password" name="confirm_pw" id="delPw" placeholder="Your password" required autocomplete="current-password">
+            <div class="crop-actions">
+                <button type="button" class="btn ghost" id="delCancel">Cancel</button>
+                <button type="submit" class="btn red" style="margin-left:0">Delete Forever</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+(function () {
+    var o = document.getElementById('delOverlay'), open = document.getElementById('delOpen'), pw = document.getElementById('delPw');
+    function show() { o.classList.add('open'); pw.value = ''; setTimeout(function () { pw.focus(); }, 50); }
+    function hide() { o.classList.remove('open'); }
+    if (open) open.addEventListener('click', show);
+    document.getElementById('delCancel').addEventListener('click', hide);
+    o.addEventListener('click', function (e) { if (e.target === o) hide(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
+    <?php if ($openDelete): ?>show();<?php endif; ?>
+})();
+</script>
 <div class="crop-overlay" id="cropOverlay" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
     <div class="crop-box">
         <h3 id="cropTitle">Adjust your photo</h3>
