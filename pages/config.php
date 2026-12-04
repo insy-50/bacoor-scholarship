@@ -1,28 +1,26 @@
 <?php
 declare(strict_types=1);
 
-// Load Vercel Environment Variables first before settings.php
+// Load Vercel Environment Variables first before falling back to local defaults
 foreach (['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASS'] as $envKey) {
     $envVal = getenv($envKey);
     if ($envVal === false || $envVal === '') {
         $envVal = $_ENV[$envKey] ?? $_SERVER[$envKey] ?? '';
     }
-    if (is_string($envVal) && $envVal !== '' && !defined($envKey)) {
-        define($envKey, $envVal);
+    if ($envVal !== '' && !defined($envKey)) {
+        define($envKey, (string)$envVal);
     }
 }
 
-// Suppress duplicate constant warnings from settings.php while keeping SITE_NAME, GOV_NAME, etc.
+// Your own settings live in settings.php (suppress duplicate DB_* constant notices if Vercel vars already set them)
 if (is_file(__DIR__ . '/settings.php')) {
-    $prevHandler = set_error_handler(static function (int $errno, string $errstr): bool {
-        return $errno === E_WARNING && str_starts_with($errstr, 'Constant DB_');
-    });
+    $prevErr = error_reporting(E_ALL & ~E_WARNING & ~E_NOTICE);
     require __DIR__ . '/settings.php';
-    restore_error_handler();
+    error_reporting($prevErr);
 }
 
 foreach ([
-    'DB_HOST' => '127.0.0.1', 'DB_PORT' => '3306', 'DB_NAME' => 'scholarship_db', 'DB_USER' => 'root', 'DB_PASS' => '',
+    'DB_HOST' => '127.0.0.1', 'DB_PORT' => '3306', 'DB_NAME' => 'defaultdb', 'DB_USER' => 'root', 'DB_PASS' => '',
     'SITE_NAME' => 'Online Scholarship Program', 'OFFICE_NAME' => 'Scholarship Office', 'GOV_NAME' => 'Local Government Unit',
     'SEAL_TEXT' => 'LGU', 'CONTACT_ADDRESS' => '[Office address]', 'CONTACT_EMAIL' => '[Office email]',
     'CONTACT_PHONE' => '[Contact number]', 'HASHTAGS' => '', 'LOGO_PATH' => '', 'FAVICON_PATH' => '', 'AUTO_ADMIN_GOV' => true,
@@ -59,6 +57,74 @@ if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
     session_start();
 }
 
+function init_schema(PDO $pdo): void {
+    static $initialized = false;
+    if ($initialized) return;
+    $initialized = true;
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS users (
+            id CHAR(32) NOT NULL PRIMARY KEY,
+            full_name VARCHAR(150) NOT NULL,
+            email VARCHAR(190) NOT NULL UNIQUE,
+            contact VARCHAR(30) NOT NULL DEFAULT '',
+            password_hash VARCHAR(255) NOT NULL,
+            role ENUM('student','admin') NOT NULL DEFAULT 'student',
+            avatar VARCHAR(255) DEFAULT NULL,
+            first_name VARCHAR(60) DEFAULT NULL,
+            middle_name VARCHAR(60) DEFAULT NULL,
+            last_name VARCHAR(60) DEFAULT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS applications (
+            id CHAR(32) NOT NULL PRIMARY KEY,
+            user_id CHAR(32) NOT NULL UNIQUE,
+            birthdate DATE NOT NULL,
+            gender VARCHAR(10) NOT NULL,
+            contact VARCHAR(30) NOT NULL,
+            address VARCHAR(255) NOT NULL,
+            father_name VARCHAR(150) DEFAULT '',
+            father_occupation VARCHAR(150) DEFAULT '',
+            mother_name VARCHAR(150) DEFAULT '',
+            mother_occupation VARCHAR(150) DEFAULT '',
+            monthly_income VARCHAR(80) NOT NULL,
+            is_4ps ENUM('Yes','No') NOT NULL,
+            program VARCHAR(60) NOT NULL,
+            year_level VARCHAR(20) NOT NULL,
+            semester VARCHAR(20) NOT NULL,
+            scholarship_type VARCHAR(80) NOT NULL,
+            gwa VARCHAR(20) NOT NULL,
+            status ENUM('Pending','Approved','Rejected') NOT NULL DEFAULT 'Pending',
+            is_new TINYINT(1) NOT NULL DEFAULT 1,
+            submitted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS application_documents (
+            id CHAR(32) NOT NULL PRIMARY KEY,
+            application_id CHAR(32) NOT NULL,
+            doc_key VARCHAR(30) NOT NULL,
+            doc_name VARCHAR(100) NOT NULL,
+            file_path VARCHAR(255) NOT NULL,
+            status ENUM('Submitted','Pending','Approved','Rejected','Missing') NOT NULL DEFAULT 'Submitted',
+            UNIQUE KEY app_doc (application_id, doc_key),
+            FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    ");
+
+    $pdo->exec("
+        INSERT INTO users (id, full_name, email, contact, password_hash, role)
+        VALUES ('00000000000000000000000000000001', 'Scholarship Officer', 'admin@scholarship.local', '', '\$2y\$10\$PLACEHOLDER_RUN_setup_admin.php', 'admin')
+        ON DUPLICATE KEY UPDATE email = email
+    ");
+}
+
 function db(): PDO {
     static $pdo = null;
     if ($pdo === null) {
@@ -76,15 +142,16 @@ function db(): PDO {
                 DB_USER, DB_PASS,
                 $options
             );
+            init_schema($pdo);
         } catch (PDOException $ex) {
             http_response_code(500);
             $code = (int)$ex->getCode();
             $hint = match (true) {
                 $code === 1130 => 'MySQL does not allow this user to connect from this computer. Open DB_FIX.txt (in the project folder) and follow the steps.',
                 $code === 1045 => 'The database username or password in settings.php / Vercel Environment Variables is wrong.',
-                $code === 1049 => 'The database "' . DB_NAME . '" does not exist yet. Import database.sql in DBeaver.',
+                $code === 1049 => 'The database "' . DB_NAME . '" does not exist yet. Set DB_NAME to defaultdb in Vercel Environment Variables.',
                 $code === 2002 => 'Cannot reach MySQL host "' . DB_HOST . '". Check DB_HOST and DB_PORT in Vercel Environment Variables.',
-                default        => 'Check the database settings in Vercel Environment Variables: ' . $ex->getMessage(),
+                default        => 'Database error: ' . $ex->getMessage(),
             };
             echo '<!DOCTYPE html><meta charset="utf-8"><title>Database error</title><body style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:60px auto;padding:0 16px;color:#1c2b3a">'
                . '<h2 style="color:#0b2e59">We could not connect to the database</h2><p>' . htmlspecialchars($hint) . '</p>'
