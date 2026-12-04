@@ -94,3 +94,15 @@ function e(?string $s): string { return htmlspecialchars((string)$s, ENT_QUOTES,
 // Adds any missing columns to an older database (profile picture + separate name parts).
 function ensure_user_columns(): void {
     $have = db()->query('SHOW COLUMNS FROM users')->fetchAll(PDO::FETCH_COLUMN);
+    $want = [
+        'avatar'      => 'VARCHAR(255) DEFAULT NULL',
+        'first_name'  => 'VARCHAR(60) DEFAULT NULL',
+        'middle_name' => 'VARCHAR(60) DEFAULT NULL',
+        'last_name'   => 'VARCHAR(60) DEFAULT NULL',
+    ];
+    foreach ($want as $col => $def) {
+        if (!in_array($col, $have, true)) {
+            try { db()->exec("ALTER TABLE users ADD COLUMN $col $def"); } catch (PDOException $e) {}
+        }
+    }
+}
