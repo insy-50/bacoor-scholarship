@@ -28,7 +28,19 @@ $isMain = is_main_admin($admin);
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: Georgia, 'Times New Roman', serif; background: var(--paper-dark); color: var(--ink); min-height: 100vh; }
 
-        /* Letterhead */
+
+        /* Top bar: identical to the Index and the other pages (Segoe UI), only the blue bar is shared */
+        .topnav, .nav-menu { font-family: 'Segoe UI', Arial, sans-serif; --navy: #0b2e59; --gold: #f2c230; --blue-soft: #e8f0fa; --blue-mid: #2f6db5; }
+        .topnav { background: #0b2e59; border-bottom: 4px solid #f2c230; padding: 12px 28px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; position: sticky; top: 0; z-index: 50; }
+        .brand { display: flex; align-items: center; gap: 12px; color: #fff; font-weight: 700; font-size: 1.1rem; }
+        .brand small { display: block; font-weight: 400; font-size: .75rem; color: #b9cbe6; }
+        .nav-logo.seal { margin: 0; }
+        img.nav-logo { height: 46px; width: auto; max-width: 120px; object-fit: contain; }
+        .topnav ul { list-style: none; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0; padding: 0; }
+        .topnav a { color: #dbe7f7; text-decoration: none; font-size: .9rem; padding: 8px 12px; border-radius: 4px; }
+        .topnav a:hover, .topnav a.on { background: rgba(255,255,255,.12); color: #fff; }
+
+        /* Letterhead (no longer used) */
         .letterhead { background: var(--navy); color: #fff; padding: 14px 28px; display: flex; justify-content: space-between; align-items: center; border-bottom: 6px double #c9a227; flex-wrap: wrap; gap: 10px; }
         .letterhead h1 { font-size: 1.25rem; letter-spacing: .5px; }
         .letterhead small { display: block; font-style: italic; color: #b8c8e2; font-size: .8rem; margin-top: 2px; }
@@ -124,16 +136,7 @@ $isMain = is_main_admin($admin);
     </style>
 </head>
 <body>
-    <header class="letterhead">
-        <a class="lh-brand" href="index.php" title="Home" style="text-decoration:none;color:#fff;margin-left:0">
-            <?php brand_logo('lh-logo'); ?>
-            <div>
-            <h1>Scholarship Monitoring Registry</h1>
-            <small><?= e(OFFICE_NAME) ?> &middot; <?= e(GOV_NAME) ?></small>
-            </div>
-        </a>
-        <div class="who"><?= e($admin['full_name']) ?><?php if ($isMain): ?><a href="#" id="accLink">Accounts</a><?php endif; ?><a href="profile.php">Profile</a><a href="logout.php">Sign out</a></div>
-    </header>
+    <?php public_nav('admin', true); ?>
 
     <?php if ($isMain): ?>
     <section class="accounts" id="accountsView" style="display:none">
@@ -410,15 +413,18 @@ async function deleteAccount(a) {
     if (r && r.error) alert(r.error);
     loadAccounts(); loadList();
 }
-document.getElementById('accLink').addEventListener('click', e => {
-    e.preventDefault();
-    accOpen = !accOpen;
-    document.getElementById('accountsView').style.display = accOpen ? 'block' : 'none';
-    document.getElementById('tallyBar').style.display = accOpen ? 'none' : '';
-    document.getElementById('shellView').style.display = accOpen ? 'none' : '';
-    document.getElementById('accLink').textContent = accOpen ? 'Registry' : 'Accounts';
-    if (accOpen) loadAccounts();
-});
+function showAccounts(open) {
+    accOpen = open;
+    document.getElementById('accountsView').style.display = open ? 'block' : 'none';
+    document.getElementById('tallyBar').style.display = open ? 'none' : '';
+    document.getElementById('shellView').style.display = open ? 'none' : '';
+    document.getElementById('accLink').classList.toggle('on', open);
+    document.getElementById('monLink').classList.toggle('on', !open);
+    if (open) loadAccounts();
+}
+document.getElementById('accLink').addEventListener('click', e => { e.preventDefault(); showAccounts(true); history.replaceState(null, '', '#accounts'); });
+document.getElementById('monLink').addEventListener('click', e => { e.preventDefault(); showAccounts(false); history.replaceState(null, '', location.pathname); });
+if (location.hash === '#accounts') showAccounts(true);
 <?php endif; ?>
 
 loadList();
