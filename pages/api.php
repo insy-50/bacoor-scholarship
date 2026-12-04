@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !csrf_check($_SERVER['HTTP_X_CSRF_T
 
 switch ($action) {
     case 'list':
-        $rows = $pdo->query("SELECT a.id, a.status, a.is_new, a.scholarship_type, a.submitted_at, u.full_name
+        $rows = $pdo->query("SELECT a.id, a.status, a.is_new, a.scholarship_type, a.submitted_at, u.full_name, u.avatar, a.user_id
                              FROM applications a JOIN users u ON u.id = a.user_id
                              ORDER BY a.is_new DESC, a.submitted_at DESC")->fetchAll();
         $counts = ['Pending' => 0, 'Approved' => 0, 'Rejected' => 0];
@@ -27,7 +27,7 @@ switch ($action) {
 
     case 'get':
         $id = clean_id($_GET['id'] ?? '');
-        $st = $pdo->prepare("SELECT a.*, u.full_name, u.email FROM applications a JOIN users u ON u.id = a.user_id WHERE a.id = ?");
+        $st = $pdo->prepare("SELECT a.*, u.full_name, u.email, u.avatar FROM applications a JOIN users u ON u.id = a.user_id WHERE a.id = ?");
         $st->execute([$id]);
         $app = $st->fetch();
         if (!$app) { http_response_code(404); out(['error' => 'Not found']); }
