@@ -61,15 +61,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $err = 'Photo must be 2 MB or smaller.';
         } elseif (!isset($allowed[$mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name'])])) {
             $err = 'Photo must be a JPG, PNG or WEBP image.';
-        } elseif (!is_dir(UPLOAD_DIR) && !@mkdir(UPLOAD_DIR, 0755, true) && !is_dir(UPLOAD_DIR)) {
-            $err = 'The "uploads" folder is missing and could not be created.';
         } else {
-            if (!is_file(UPLOAD_DIR . '.htaccess')) @file_put_contents(UPLOAD_DIR . '.htaccess', "Require all denied\n");
             $name = 'avatar_' . bin2hex(random_bytes(16)) . '.' . $allowed[$mime];
-            if (!@move_uploaded_file($file['tmp_name'], UPLOAD_DIR . $name)) {
+            try { store_file($file['tmp_name'], $name, $mime); } catch (Throwable $ex) { $name = null; }
+            if ($name === null) {
                 $err = 'Could not save the photo.';
             } else {
-                if (!empty($me['avatar'])) @unlink(UPLOAD_DIR . basename($me['avatar']));
+                if (!empty($me['avatar'])) delete_stored(basename($me['avatar']));
                 db()->prepare('UPDATE users SET avatar = ? WHERE id = ?')->execute([$name, $me['id']]);
                 header('Location: profile.php?done=photo');
                 exit;
@@ -87,8 +85,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // remove uploaded document photos and the profile picture, then the account (the application is removed with it)
             $f = db()->prepare('SELECT d.file_path FROM application_documents d JOIN applications a ON a.id = d.application_id WHERE a.user_id = ?');
             $f->execute([$me['id']]);
-            foreach ($f->fetchAll(PDO::FETCH_COLUMN) as $file) @unlink(UPLOAD_DIR . basename($file));
-            if (!empty($me['avatar'])) @unlink(UPLOAD_DIR . basename($me['avatar']));
+            foreach ($f->fetchAll(PDO::FETCH_COLUMN) as $file) delete_stored(basename($file));
+            if (!empty($me['avatar'])) delete_stored(basename($me['avatar']));
             db()->prepare('DELETE FROM users WHERE id = ?')->execute([$me['id']]);
             $_SESSION = [];
             session_destroy();
@@ -96,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
     } elseif (($_POST['action'] ?? '') === 'avatar_remove') {
-        if (!empty($me['avatar'])) @unlink(UPLOAD_DIR . basename($me['avatar']));
+        if (!empty($me['avatar'])) delete_stored(basename($me['avatar']));
         db()->prepare('UPDATE users SET avatar = NULL WHERE id = ?')->execute([$me['id']]);
         header('Location: profile.php?done=removed');
         exit;
