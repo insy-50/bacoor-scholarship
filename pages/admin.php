@@ -127,7 +127,7 @@ $isMain = is_main_admin($admin);
             <small><?= e(OFFICE_NAME) ?> &middot; <?= e(GOV_NAME) ?></small>
             </div>
         </a>
-        <div class="who"><?= e($admin['full_name']) ?><?php if ($isMain): ?><a href="#" id="accLink">Accounts</a><?php endif; ?><a href="profile.php">Profile</a><a href="logout.php">Sign out</a></div>
+        <div class="who"><?= e($admin['full_name']) ?><?php if ($isMain): ?><a href="#" id="accLink">Accounts</a><?php endif; ?><a href="profile.php">Profile</a><a href="logout.php">Log Out</a></div>
     </header>
 
     <?php if ($isMain): ?>
