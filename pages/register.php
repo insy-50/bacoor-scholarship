@@ -125,7 +125,9 @@ input[readonly] { background: var(--blue-soft); color: var(--muted); cursor: not
 .alert.ok { background: #e6f4ec; color: var(--ok); border: 1px solid #b7dfc7; }
 
 /* Auth pages */
-.auth-body { display: grid; place-items: center; padding: 20px; background: linear-gradient(rgba(11,46,89,.82), rgba(11,46,89,.82)), url("images/logregenroll.png") center/cover fixed; }
+.auth-body { position: relative; display: grid; place-items: center; padding: 20px; background: #0b2e59; }
+/* Background photo, lightly blurred (raise/lower the blur() value to taste) */
+.auth-body::before { content: ""; position: fixed; inset: -12px; z-index: -1; background: linear-gradient(rgba(11,46,89,.40), rgba(11,46,89,.40)), url("images/loginregister.jpg") center/cover no-repeat; filter: blur(5px); }
 .auth-box { background: #fff; width: 100%; max-width: 420px; border-radius: 6px; border-top: 5px solid var(--gold); padding: 30px 26px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
 .auth-box img { max-width: 110px; margin-bottom: 10px; }
 .auth-box h1 { color: var(--navy); font-size: 1.4rem; margin-bottom: 4px; }
