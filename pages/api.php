@@ -2,6 +2,7 @@
 // JSON API used by the admin Monitoring Registry. Admin only.
 require __DIR__ . '/config.php';
 header('Content-Type: application/json');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0'); // mobile networks must never reuse an old answer
 
 $u = current_user();
 if (!$u || $u['role'] !== 'admin') { http_response_code(403); echo json_encode(['error' => 'Forbidden']); exit; }
