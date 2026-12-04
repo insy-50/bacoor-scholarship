@@ -1,16 +1,22 @@
 <?php
 declare(strict_types=1);
 
-// Your own settings live in settings.php (database login, name, logo, contact details).
-if (is_file(__DIR__ . '/settings.php')) require __DIR__ . '/settings.php';
-
-// Load Vercel Environment Variables first before falling back to local defaults
+// Load Vercel Environment Variables FIRST before settings.php can define local defaults
 foreach (['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASS'] as $envKey) {
     $envVal = getenv($envKey);
+    if (($envVal === false || $envVal === '') && isset($_ENV[$envKey]) && $_ENV[$envKey] !== '') {
+        $envVal = $_ENV[$envKey];
+    }
+    if (($envVal === false || $envVal === '') && isset($_SERVER[$envKey]) && $_SERVER[$envKey] !== '') {
+        $envVal = $_SERVER[$envKey];
+    }
     if ($envVal !== false && $envVal !== '' && !defined($envKey)) {
-        define($envKey, $envVal);
+        define($envKey, (string)$envVal);
     }
 }
+
+// Your own settings live in settings.php (database login, name, logo, contact details).
+if (is_file(__DIR__ . '/settings.php')) require __DIR__ . '/settings.php';
 
 foreach ([
     'DB_HOST' => '127.0.0.1', 'DB_PORT' => '3306', 'DB_NAME' => 'scholarship_db', 'DB_USER' => 'root', 'DB_PASS' => '',
@@ -22,11 +28,8 @@ foreach ([
 // Vercel's filesystem is read-only except /tmp
 define('UPLOAD_DIR', is_dir('/tmp') ? '/tmp/uploads/' : (__DIR__ . '/uploads/'));
 
-// The main administrator (Scholarship Officer) created by database.sql.
-// Only this account sees "Accounts" and can accept other people as Admin.
 const MAIN_ADMIN_ID = '00000000000000000000000000000001';
 
-// What each e-mail domain stands for (shown in the Accounts list).
 const EMAIL_DOMAINS = [
     'cvsu.edu.ph'    => 'Student / Instructor',
     'deped.gov.ph'   => 'Instructor / Government',
@@ -34,14 +37,12 @@ const EMAIL_DOMAINS = [
 ];
 
 function email_domain(string $email): string { return strtolower(substr(strrchr($email, '@') ?: '', 1)); }
-// Any Philippine government address: bacoor.gov.ph, deped.gov.ph, op.gov.ph, ovp.gov.ph, ... (gov.ph and every *.gov.ph)
 function is_gov_email(string $email): bool { $d = email_domain($email); return $d === 'gov.ph' || str_ends_with($d, '.gov.ph'); }
 function email_affiliation(string $email): string {
     $d = email_domain($email);
     return EMAIL_DOMAINS[$d] ?? (is_gov_email($email) ? 'Government' : 'Other');
 }
 function is_main_admin(?array $u): bool { return $u && $u['role'] === 'admin' && $u['id'] === MAIN_ADMIN_ID; }
-// Where a signed-in person lands: administrators go to the registry, everyone else to the student portal.
 function home_for(array $u): string { return ($u['role'] ?? '') === 'admin' ? 'admin.php' : 'student-portal.php'; }
 
 session_set_cookie_params([
@@ -77,7 +78,7 @@ function db(): PDO {
                 $code === 1130 => 'MySQL does not allow this user to connect from this computer. Open DB_FIX.txt (in the project folder) and follow the steps.',
                 $code === 1045 => 'The database username or password in settings.php / Vercel Environment Variables is wrong.',
                 $code === 1049 => 'The database "' . DB_NAME . '" does not exist yet. Import database.sql in DBeaver.',
-                $code === 2002 => 'Cannot reach MySQL host "' . DB_HOST . '". Check DB_HOST and DB_PORT in Vercel Environment Variables.',
+                $code === 2002 => 'Cannot reach MySQL host "' . DB_HOST . '". Make sure DB_HOST, DB_PORT, DB_NAME, DB_USER, and DB_PASS are added in Vercel Settings -> Environment Variables and Redeployed.',
                 default        => 'Check the database settings in Vercel Environment Variables: ' . $ex->getMessage(),
             };
             echo '<!DOCTYPE html><meta charset="utf-8"><title>Database error</title><body style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:60px auto;padding:0 16px;color:#1c2b3a">'
@@ -89,13 +90,11 @@ function db(): PDO {
     return $pdo;
 }
 
-// Random, non-guessable 32-character IDs (no AUTO_INCREMENT in the database)
 function new_id(): string { return bin2hex(random_bytes(16)); }
 function clean_id($v): string { $v = (string)$v; return preg_match('/^[a-f0-9]{32}$/', $v) ? $v : ''; }
 
 function e(?string $s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 
-// Adds any missing columns to an older database (profile picture + separate name parts).
 function ensure_user_columns(): void {
     $have = db()->query('SHOW COLUMNS FROM users')->fetchAll(PDO::FETCH_COLUMN);
     $want = [
@@ -111,19 +110,16 @@ function ensure_user_columns(): void {
     }
 }
 
-// "L" or "l." -> "L."  (a full middle name is kept as typed)
 function format_middle(string $m): string {
     $m = trim(preg_replace('/\s+/', ' ', $m));
     if ($m !== '' && mb_strlen(rtrim($m, '.')) === 1) return mb_strtoupper(rtrim($m, '.')) . '.';
     return $m;
 }
 
-// First Middle Last, skipping empty parts
 function compose_full_name(string $first, string $middle, string $last): string {
     return implode(' ', array_filter([$first, $middle, $last], fn($v) => $v !== ''));
 }
 
-// Best-effort split of an old single "full name" into [first, middle, last]
 function split_full_name(string $full): array {
     $p = preg_split('/\s+/', trim($full), -1, PREG_SPLIT_NO_EMPTY) ?: [];
     if (count($p) <= 1) return [$p[0] ?? '', '', ''];
@@ -141,7 +137,6 @@ function current_user(): ?array {
             $st = db()->prepare($sql);
             $st->execute([$_SESSION['uid']]);
         } catch (PDOException $e) {
-            // Older database: add the new columns, or fall back to the basic query.
             try { ensure_user_columns(); } catch (PDOException $e2) {}
             try {
                 $st = db()->prepare($sql);
@@ -152,7 +147,6 @@ function current_user(): ?array {
             }
         }
         $user = $st->fetch() ?: null;
-        // First login after the update: fill the name parts from the old full name
         if ($user && array_key_exists('first_name', $user) && trim((string)$user['first_name']) === '') {
             [$f, $m, $l] = split_full_name((string)$user['full_name']);
             try {
@@ -164,7 +158,6 @@ function current_user(): ?array {
     return $user;
 }
 
-// Pages a visitor may be sent to right after logging in (prevents open redirects).
 function safe_next(): ?string {
     $n = $_GET['next'] ?? '';
     return in_array($n, ['scholarshipapply.php', 'student-portal.php', 'review.php'], true) ? $n : null;
@@ -195,28 +188,19 @@ function csrf_check(?string $token): bool {
     return is_string($token) && hash_equals($_SESSION['csrf'] ?? '', $token);
 }
 
-// Finds a file in the public/images folder: an explicit path from settings.php, or base name + common extensions.
 function find_asset(string $configured, string $base, array $exts): ?string {
     $publicDir = __DIR__ . '/../public/';
-
     if ($configured !== '') {
         $clean = ltrim($configured, '/');
-        if (file_exists($publicDir . $clean)) {
-            return '/' . $clean;
-        }
+        if (file_exists($publicDir . $clean)) return '/' . $clean;
     }
-
     foreach ($exts as $ext) {
         $rel = $base . '.' . $ext;
-        if (file_exists($publicDir . $rel)) {
-            return '/' . $rel;
-        }
+        if (file_exists($publicDir . $rel)) return '/' . $rel;
     }
-
     return null;
 }
 
-// Top-left logo: images/logo.(png|jpg|jpeg|webp|svg|gif) - otherwise a round text seal.
 function brand_logo(string $class = 'logo-img'): void {
     $src = find_asset(LOGO_PATH, 'images/logo', ['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif']);
     if ($src) {
@@ -226,7 +210,6 @@ function brand_logo(string $class = 'logo-img'): void {
     }
 }
 
-// Browser-tab icon: images/favicon.(ico|png|svg|jpg|webp). Falls back to the logo if no favicon file exists.
 function favicon_tag(): void {
     $src = find_asset(FAVICON_PATH, 'images/favicon', ['ico', 'png', 'svg', 'jpg', 'jpeg', 'webp', 'gif'])
         ?? find_asset(LOGO_PATH, 'images/logo', ['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif']);
@@ -301,7 +284,6 @@ function public_nav(string $active = '', bool $compact = false, bool $portal = f
         var trigger = document.getElementById('navUser'), menu = document.getElementById('navMenu');
         if (!trigger || !menu) return;
         var closeTimer = null;
-
         function place() {
             var nav = trigger.closest('.topnav'), r = trigger.getBoundingClientRect();
             var top = (nav ? nav.getBoundingClientRect().bottom : r.bottom) + 4;
@@ -312,22 +294,17 @@ function public_nav(string $active = '', bool $compact = false, bool $portal = f
         function open() { clearTimeout(closeTimer); menu.classList.add('open'); place(); }
         function close() { clearTimeout(closeTimer); menu.classList.remove('open'); }
         function closeSoon() { clearTimeout(closeTimer); closeTimer = setTimeout(close, 250); }
-
-        // Mouse: reveal when the cursor is on the picture/name, hide shortly after it leaves
         trigger.addEventListener('mouseenter', open);
         trigger.addEventListener('mouseleave', closeSoon);
         menu.addEventListener('mouseenter', function () { clearTimeout(closeTimer); });
         menu.addEventListener('mouseleave', closeSoon);
-        // Keyboard: Tab onto the picture/name
         trigger.addEventListener('focus', open);
         menu.addEventListener('focusout', function (e) { if (!menu.contains(e.relatedTarget) && e.relatedTarget !== trigger) closeSoon(); });
-        // Clicking/tapping the picture or name does not go anywhere: it just opens the menu (Edit Profile / Portal)
         trigger.addEventListener('click', function (e) { e.preventDefault(); open(); });
         trigger.addEventListener('keydown', function (e) {
             if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); var f = menu.querySelector('a'); if (f) f.focus(); }
         });
         trigger.addEventListener('contextmenu', function (e) { e.preventDefault(); open(); });
-
         document.addEventListener('click', function (e) { if (!menu.contains(e.target) && !trigger.contains(e.target)) close(); });
         document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
         window.addEventListener('resize', close);
