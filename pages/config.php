@@ -1,22 +1,25 @@
 <?php
 declare(strict_types=1);
 
-// Load Vercel Environment Variables FIRST before settings.php can define local defaults
+// Load Vercel Environment Variables first before settings.php
 foreach (['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASS'] as $envKey) {
     $envVal = getenv($envKey);
-    if (($envVal === false || $envVal === '') && isset($_ENV[$envKey]) && $_ENV[$envKey] !== '') {
-        $envVal = $_ENV[$envKey];
+    if ($envVal === false || $envVal === '') {
+        $envVal = $_ENV[$envKey] ?? $_SERVER[$envKey] ?? '';
     }
-    if (($envVal === false || $envVal === '') && isset($_SERVER[$envKey]) && $_SERVER[$envKey] !== '') {
-        $envVal = $_SERVER[$envKey];
-    }
-    if ($envVal !== false && $envVal !== '' && !defined($envKey)) {
-        define($envKey, (string)$envVal);
+    if (is_string($envVal) && $envVal !== '' && !defined($envKey)) {
+        define($envKey, $envVal);
     }
 }
 
-// Your own settings live in settings.php (database login, name, logo, contact details).
-if (is_file(__DIR__ . '/settings.php')) require __DIR__ . '/settings.php';
+// Suppress duplicate constant warnings from settings.php while keeping SITE_NAME, GOV_NAME, etc.
+if (is_file(__DIR__ . '/settings.php')) {
+    $prevHandler = set_error_handler(static function (int $errno, string $errstr): bool {
+        return $errno === E_WARNING && str_starts_with($errstr, 'Constant DB_');
+    });
+    require __DIR__ . '/settings.php';
+    restore_error_handler();
+}
 
 foreach ([
     'DB_HOST' => '127.0.0.1', 'DB_PORT' => '3306', 'DB_NAME' => 'scholarship_db', 'DB_USER' => 'root', 'DB_PASS' => '',
@@ -45,14 +48,16 @@ function email_affiliation(string $email): string {
 function is_main_admin(?array $u): bool { return $u && $u['role'] === 'admin' && $u['id'] === MAIN_ADMIN_ID; }
 function home_for(array $u): string { return ($u['role'] ?? '') === 'admin' ? 'admin.php' : 'student-portal.php'; }
 
-session_set_cookie_params([
-    'lifetime' => 0,
-    'path'     => '/',
-    'httponly' => true,
-    'samesite' => 'Lax',
-    'secure'   => !empty($_SERVER['HTTPS']),
-]);
-session_start();
+if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path'     => '/',
+        'httponly' => true,
+        'samesite' => 'Lax',
+        'secure'   => !empty($_SERVER['HTTPS']),
+    ]);
+    session_start();
+}
 
 function db(): PDO {
     static $pdo = null;
@@ -78,7 +83,7 @@ function db(): PDO {
                 $code === 1130 => 'MySQL does not allow this user to connect from this computer. Open DB_FIX.txt (in the project folder) and follow the steps.',
                 $code === 1045 => 'The database username or password in settings.php / Vercel Environment Variables is wrong.',
                 $code === 1049 => 'The database "' . DB_NAME . '" does not exist yet. Import database.sql in DBeaver.',
-                $code === 2002 => 'Cannot reach MySQL host "' . DB_HOST . '". Make sure DB_HOST, DB_PORT, DB_NAME, DB_USER, and DB_PASS are added in Vercel Settings -> Environment Variables and Redeployed.',
+                $code === 2002 => 'Cannot reach MySQL host "' . DB_HOST . '". Check DB_HOST and DB_PORT in Vercel Environment Variables.',
                 default        => 'Check the database settings in Vercel Environment Variables: ' . $ex->getMessage(),
             };
             echo '<!DOCTYPE html><meta charset="utf-8"><title>Database error</title><body style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:60px auto;padding:0 16px;color:#1c2b3a">'
