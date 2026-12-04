@@ -368,7 +368,12 @@ async function loadAccounts() {
     body.replaceChildren();
     d.accounts.forEach(a => {
         const tr = document.createElement('tr');
-        tr.appendChild(el('td', '', a.full_name));
+        const tdN = document.createElement('td');
+        const nm = el('div', '');
+        nm.style.cssText = 'display:flex;align-items:center;gap:10px';
+        nm.appendChild(pfp({ full_name: a.full_name, avatar: a.avatar, user_id: a.id }, false));
+        nm.appendChild(el('span', '', a.full_name));
+        tdN.appendChild(nm); tr.appendChild(tdN);
         tr.appendChild(el('td', '', a.email));
         tr.appendChild(el('td', '', a.affiliation));
         const tdR = document.createElement('td');
