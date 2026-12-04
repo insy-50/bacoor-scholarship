@@ -193,13 +193,22 @@ $isMain = is_main_admin($admin);
 const CSRF = document.querySelector('meta[name=csrf]').content;
 let list = [], filter = 'all', activeId = null;
 
+let busy = 0; // while a change is being saved, the 20-second refresh must not overwrite what is on screen
 async function api(action, data) {
     const opts = data
-        ? { method: 'POST', headers: { 'X-CSRF-Token': CSRF }, body: new URLSearchParams({ action, ...data }) }
-        : {};
-    const res = await fetch('api.php?action=' + action + (data ? '' : '') + (!data && arguments[2] ? arguments[2] : ''), opts);
-    if (res.status === 403) { location.href = 'login.php'; return; }
-    return res.json();
+        ? { method: 'POST', cache: 'no-store', headers: { 'X-CSRF-Token': CSRF }, body: new URLSearchParams({ action, ...data }) }
+        : { cache: 'no-store' };
+    try {
+        const res = await fetch('api.php?action=' + action + (!data && arguments[2] ? arguments[2] : '') + (data ? '' : '&_=' + Date.now()), opts);
+        if (res.status === 403) { location.href = 'login.php'; return; }
+        return await res.json();
+    } catch (e) {
+        return { error: 'Network problem. Please try again.' };
+    }
+}
+function recount() {
+    ['Pending', 'Approved', 'Rejected'].forEach(s => { document.getElementById('t' + s).textContent = list.filter(a => a.status === s).length; });
+    document.getElementById('count').textContent = list.length;
 }
 
 function el(tag, cls, text) {
@@ -210,8 +219,9 @@ function el(tag, cls, text) {
 }
 
 async function loadList() {
+    if (busy) return;
     const d = await api('list');
-    if (!d) return;
+    if (!d || d.error || busy) return;
     list = d.applications;
     document.getElementById('tPending').textContent = d.counts.Pending;
     document.getElementById('tApproved').textContent = d.counts.Approved;
@@ -284,18 +294,36 @@ async function openCase(id) {
 async function setStatus(status) {
     if (!activeId) return;
     if (!confirm(status === 'Approved' ? 'Approve this scholarship grant?' : 'Reject this application?')) return;
-    await api('app_status', { id: activeId, status });
-    await loadList();
-    openCase(activeId);
+    // Show the result on screen straight away, then save it; undo if saving fails
+    const id = activeId, a = list.find(x => x.id == id), prev = a ? a.status : null;
+    const stamp = document.getElementById('stamp');
+    if (a) { a.status = status; a.is_new = 0; renderList(); recount(); }
+    stamp.textContent = status; stamp.className = 'stamp ' + status;
+    busy++;
+    const r = await api('app_status', { id, status });
+    busy--;
+    if (!r || r.error) {
+        if (a) { a.status = prev; renderList(); recount(); }
+        if (prev) { stamp.textContent = prev; stamp.className = 'stamp ' + prev; }
+        alert((r && r.error) || 'Could not save. Please try again.');
+        return;
+    }
+    loadList();
 }
 
 async function removeRecord() {
     if (!activeId || !confirm('Permanently remove this record and its uploaded documents?')) return;
-    await api('delete', { id: activeId });
+    const id = activeId;
+    list = list.filter(a => a.id != id); // remove it from the screen immediately
     activeId = null;
     document.getElementById('caseFile').style.display = 'none';
     document.getElementById('placeholder').style.display = 'block';
-    loadList();
+    renderList(); recount();
+    busy++;
+    const r = await api('delete', { id });
+    busy--;
+    if (r && r.error) alert(r.error);
+    loadList(); // re-sync with the server (brings the record back if the delete failed)
 }
 
 document.getElementById('filters').addEventListener('click', e => {
