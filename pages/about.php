@@ -119,7 +119,8 @@ table.tbl th { background: var(--blue-soft); color: var(--navy); }
     </div>
 
     <p><b>ABOUT THE PROGRAM</b> The City Government of Bacoor Scholarship Program (S.T.R.I.K.E. sa Karunungan) is an educational assistance initiative designed for deserving Junior High School, Senior High School, and College students who are residents of Bacoor City, Cavite. The program provides financial grants, tuition coverage, and educational subsidies to help ease the financial burden of schooling and empower Bacooreño youth to complete their education and contribute back to the local community. </p>
-    <p><b>WHO MAY APPLY</b> [List the eligibility requirements: residency, enrollment status, academic standing, and income criteria.]</p>
+    <p><b>WHO MAY APPLY</b> Open to currently enrolled students of Bacoor who have good moral character, meet the GWA requirement of their chosen scholarship, and can show financial need through their household income and supporting documents.
+ </p>
     <p><b>HOW TO APPLY</b> Create an account, fill out the scholarship application form, and upload the required documents. Your application goes directly to the <?= e(OFFICE_NAME) ?> for review. You can track the status of each document and of your application from your student portal.</p>
 
     <div class="contact-foot">
