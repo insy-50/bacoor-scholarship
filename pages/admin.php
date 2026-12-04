@@ -50,6 +50,11 @@ $isMain = is_main_admin($admin);
         .filters { display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap; }
         .filters button { font: inherit; font-size: .75rem; padding: 4px 10px; border: 1px solid var(--rule); background: var(--card); color: var(--ink); cursor: pointer; border-radius: 12px 12px 0 0; }
         .filters button.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+        .pfp { width: 40px; height: 40px; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; font-weight: bold; font-family: 'Segoe UI', Arial, sans-serif; border: 2px solid #c9a227; overflow: hidden; flex: none; user-select: none; }
+        .pfp img { width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; }
+        .pfp.big { width: 72px; height: 72px; font-size: 1.8rem; border-width: 3px; }
+        .index-card .pfp { position: absolute; left: 10px; top: 10px; }
+        .index-card { padding-left: 62px !important; min-height: 62px; }
         .index-card { background: var(--card); border: 1px solid var(--rule); border-left: 5px solid var(--blue); padding: 10px 12px; margin-bottom: 8px; cursor: pointer; position: relative; box-shadow: 1px 2px 0 rgba(0,0,0,.06); }
         .index-card:hover { background: #fff; }
         .index-card.active { border-left-color: #c9a227; background: #fff; box-shadow: 2px 3px 0 rgba(15,42,79,.25); }
@@ -127,7 +132,7 @@ $isMain = is_main_admin($admin);
             <small><?= e(OFFICE_NAME) ?> &middot; <?= e(GOV_NAME) ?></small>
             </div>
         </a>
-        <div class="who"><?= e($admin['full_name']) ?><?php if ($isMain): ?><a href="#" id="accLink">Accounts</a><?php endif; ?><a href="profile.php">Profile</a><a href="logout.php">Log Out</a></div>
+        <div class="who"><?= e($admin['full_name']) ?><?php if ($isMain): ?><a href="#" id="accLink">Accounts</a><?php endif; ?><a href="profile.php">Profile</a><a href="logout.php">Sign out</a></div>
     </header>
 
     <?php if ($isMain): ?>
@@ -165,8 +170,13 @@ $isMain = is_main_admin($admin);
                 <div class="folder-tab">Case File</div>
                 <div class="folder">
                     <div class="stamp" id="stamp"></div>
-                    <h2 id="vName"></h2>
-                    <div class="email" id="vEmail"></div>
+                    <div style="display:flex;align-items:center;gap:16px;margin-bottom:18px;padding-right:150px">
+                        <div class="pfp big" id="vPfp"></div>
+                        <div>
+                            <h2 id="vName"></h2>
+                            <div class="email" id="vEmail" style="margin-bottom:0"></div>
+                        </div>
+                    </div>
 
                     <div class="section-title" style="margin-top:0">Applicant Record</div>
                     <div class="ledger" id="ledger"></div>
@@ -206,6 +216,19 @@ async function api(action, data) {
         return { error: 'Network problem. Please try again.' };
     }
 }
+// Applicant's profile picture, or their first initial when they have none
+function pfp(a, big) {
+    const d = el('div', 'pfp' + (big ? ' big' : ''));
+    const uid = a.user_id;
+    if (a.avatar && uid) {
+        const i = document.createElement('img');
+        i.src = 'avatar.php?u=' + encodeURIComponent(uid) + '&v=' + encodeURIComponent(a.avatar);
+        i.alt = ''; i.draggable = false;
+        i.onerror = () => { d.textContent = (a.full_name || '?').charAt(0).toUpperCase(); i.remove(); };
+        d.appendChild(i);
+    } else { d.textContent = (a.full_name || '?').charAt(0).toUpperCase(); }
+    return d;
+}
 function recount() {
     ['Pending', 'Approved', 'Rejected'].forEach(s => { document.getElementById('t' + s).textContent = list.filter(a => a.status === s).length; });
     document.getElementById('count').textContent = list.length;
@@ -237,6 +260,7 @@ function renderList() {
     if (!shown.length) { box.appendChild(el('div', 'empty', 'No files to show.')); }
     shown.forEach(a => {
         const c = el('div', 'index-card' + (a.id == activeId ? ' active' : ''));
+        c.appendChild(pfp(a, false));
         const s = el('strong', '', a.full_name);
         if (a.is_new == 1) s.appendChild(el('em', 'new-dot', 'NEW'));
         c.appendChild(s);
@@ -255,6 +279,7 @@ async function openCase(id) {
     document.getElementById('placeholder').style.display = 'none';
     document.getElementById('caseFile').style.display = 'block';
     document.getElementById('vName').textContent = a.full_name;
+    document.getElementById('vPfp').replaceWith(Object.assign(pfp(a, true), { id: 'vPfp' }));
     document.getElementById('vEmail').textContent = a.email;
     const stamp = document.getElementById('stamp');
     stamp.textContent = a.status; stamp.className = 'stamp ' + a.status;
