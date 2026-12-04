@@ -70,12 +70,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$locked) {
             $newFiles[$key] = [$file['tmp_name'], $allowed[$mime]];
         }
 
-        // Make sure the uploads folder exists (it was missing on this server)
-        if (!is_dir(UPLOAD_DIR) && !@mkdir(UPLOAD_DIR, 0755, true) && !is_dir(UPLOAD_DIR)) {
-            throw new RuntimeException('The "uploads" folder is missing and could not be created. Please create a folder named "uploads" inside the scholarship folder.');
-        }
-        if (!is_file(UPLOAD_DIR . '.htaccess')) @file_put_contents(UPLOAD_DIR . '.htaccess', "Require all denied\n");
-
         $pdo = db();
         $pdo->beginTransaction();
         $vals = [$f('birthdate'), $f('gender'), $f('contact'), $f('address'), $f('father_name'), $f('father_occupation'), $f('mother_name'), $f('mother_occupation'), $f('monthly_income'), $f('is_4ps'), $f('program'), $f('year_level'), $f('semester'), $f('scholarship_type'), $f('gwa')];
@@ -96,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$locked) {
             if (isset($newFiles[$key])) {
                 [$tmp, $ext] = $newFiles[$key];
                 $fileName = bin2hex(random_bytes(16)) . '.' . $ext;
-                if (!@move_uploaded_file($tmp, UPLOAD_DIR . $fileName)) throw new RuntimeException('Could not save an uploaded file.');
+                store_file($tmp, $fileName, array_search($ext, $allowed, true) ?: 'image/jpeg');
                 if (isset($existingDocs[$key])) $toDelete[] = $existingDocs[$key];
                 $up->execute([new_id(), $appId, $key, $name, $fileName]);
             } else {
@@ -104,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$locked) {
             }
         }
         $pdo->commit();
-        foreach ($toDelete as $old) @unlink(UPLOAD_DIR . basename($old));
+        foreach ($toDelete as $old) delete_stored(basename($old));
 
         header('Location: student-portal.php?submitted=1');
         exit;
@@ -482,6 +476,38 @@ document.querySelectorAll('input[type=file][data-prev]').forEach(function (inp) 
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
     }, true);
+})();
+</script>
+<script>
+// Shrinks big phone photos before sending (saves mobile data, and stays under the host's upload size limit).
+(function () {
+    var MAX = 1600, pending = 0, btn = document.querySelector('#applyForm button[type=submit]');
+    function busy(d) { pending += d; if (btn) { btn.disabled = pending > 0; } }
+    document.querySelectorAll('input[type=file][data-prev]').forEach(function (inp) {
+        inp.addEventListener('change', function () {
+            var f = inp.files[0];
+            if (!f || !/^image\/(jpeg|png|webp)$/.test(f.type) || typeof DataTransfer === 'undefined') return;
+            busy(1);
+            var url = URL.createObjectURL(f), im = new Image();
+            im.onload = function () {
+                var s = Math.min(1, MAX / Math.max(im.naturalWidth, im.naturalHeight));
+                var c = document.createElement('canvas');
+                c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+                var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+                c.toBlob(function (b) {
+                    URL.revokeObjectURL(url);
+                    if (b && b.size < f.size) {
+                        var dt = new DataTransfer();
+                        dt.items.add(new File([b], f.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }));
+                        inp.files = dt.files;
+                    }
+                    busy(-1);
+                }, 'image/jpeg', 0.8);
+            };
+            im.onerror = function () { URL.revokeObjectURL(url); busy(-1); };
+            im.src = url;
+        });
+    });
 })();
 </script>
 </body>
