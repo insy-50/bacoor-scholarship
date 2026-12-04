@@ -399,7 +399,8 @@ function public_nav(string $active = '', bool $compact = false, bool $portal = f
         <a class="brand" href="index.php" title="Home" draggable="false" ondragstart="return false" style="text-decoration:none;color:#fff;padding:0;background:none;border-radius:0"><?php brand_logo('nav-logo'); ?><div><?= e(SITE_NAME) ?> <small><?= e(GOV_NAME) ?></small></div></a>
         <ul>
             <?php if ($u && $u['role'] === 'admin'): ?>
-                <li><a href="admin.php">Monitoring</a></li>
+                <li><a href="admin.php" id="monLink" class="<?= $active === 'admin' ? 'on' : '' ?>">Monitoring</a></li>
+                <?php if (is_main_admin($u)): ?><li><a href="admin.php#accounts" id="accLink">Accounts</a></li><?php endif; ?>
             <?php endif; ?>
             <li><a href="about.php" class="<?= $active === 'about' ? 'on' : '' ?>">About</a></li>
             <?php if (!$compact && !$portal && !$u): ?><li><a href="scholarshipapply.php" class="cta">Scholarship Application</a></li><?php endif; ?>
